@@ -15,13 +15,20 @@ app = FastAPI()
 # API Key (use env var in production)
 # =========================
 API_KEY = os.getenv("API_KEY", "test_key_123")
+@app.get("/")
+def health():
+    return {"status": "ok"}
 
 # =========================
 # Load ML Model Safely
 # =========================
-model = None
-if os.path.exists("voice_model.pkl"):
-    model = joblib.load("voice_model.pkl")
+_model = None
+
+def get_model():
+    global _model
+    if _model is None:
+        _model = joblib.load("voice_model.pkl")
+    return _model
 
 # =========================
 # Feature Extraction
@@ -84,7 +91,10 @@ def rule_based_detection(features):
 # ML Detection
 # =========================
 def ml_detection(features):
-    if model is None:
+    try:
+        model = get_model()
+    except Exception as e:
+        print("Model load failed:", e)
         return None
 
     vector = np.array(list(features.values())).reshape(1, -1)
@@ -122,7 +132,8 @@ def voice_detection(payload: dict, x_api_key: str = Header(None)):
         audio_bytes = base64.b64decode(payload["audioBase64"], validate=True)
 
         # Load audio (MP3/WAV)
-        audio, sr = librosa.load(io.BytesIO(audio_bytes), sr=None, mono=True)
+        audio, sr = librosa.load(io.BytesIO(audio_bytes), sr=16000, mono=True)
+
 
         if len(audio) < sr:
             raise ValueError("Audio too short")
