@@ -17,7 +17,7 @@ app = FastAPI()
 API_KEY = os.getenv("API_KEY", "test_key_123")
 @app.get("/")
 def health():
-    return {"status": "ok"}
+    return {"status": "Abhik"}
 
 # =========================
 # Load ML Model Safely
@@ -93,25 +93,47 @@ def rule_based_detection(features):
 def ml_detection(features):
     try:
         model = get_model()
+        print("✅ Model loaded successfully")
     except Exception as e:
-        print("Model load failed:", e)
+        print("❌ Model load failed:", e)
         return None
 
-    vector = np.array(list(features.values())).reshape(1, -1)
-    return model.predict_proba(vector)[0][1]
+    # FIXED feature order (VERY IMPORTANT)
+    feature_order = [
+        "pitch_mean", "pitch_std",
+        "mfcc_1","mfcc_2","mfcc_3","mfcc_4","mfcc_5",
+        "mfcc_6","mfcc_7","mfcc_8","mfcc_9","mfcc_10",
+        "mfcc_11","mfcc_12","mfcc_13",
+        "spectral_centroid_mean",
+        "rms_std",
+        "zcr_mean"
+    ]
+
+    vector = np.array([features[f] for f in feature_order]).reshape(1, -1)
+
+    print("📊 Feature vector:", vector)
+
+    try:
+        prob = model.predict_proba(vector)[0][1]
+        print("🔥 Prediction probability:", prob)
+        return prob
+    except Exception as e:
+        print("❌ Prediction failed:", e)
+        return None
 
 # =========================
 # Final Decision Logic
 # =========================
 def final_decision(features):
     prob_ai = ml_detection(features)
+    print("ML prob_ai:", prob_ai)   # 👈 ADD THIS
 
     if prob_ai is not None:
-        if prob_ai >= 0.75:
+        if prob_ai >= 0.5:
             return "AI_GENERATED", round(prob_ai, 2), "ML model detected synthetic voice patterns"
-        elif prob_ai <= 0.25:
+        else:
             return "HUMAN", round(1 - prob_ai, 2), "ML model detected natural human speech patterns"
-    print("ML prob_ai:", prob_ai)
+
     return rule_based_detection(features)
 
 
